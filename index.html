@@ -34,6 +34,7 @@ small{font-size:.8em;color:#7a4b45}
 @keyframes br{50%{transform:scale(1.06)}}
 #maria{position:absolute;left:50%;bottom:0;height:96%;aspect-ratio:200/254;transform:translateX(-62%);padding:0}#maria svg{height:100%;display:block;animation:sw 5s ease-in-out infinite;transform-origin:50% 100%}#maria:active svg{animation:bo .5s var(--sq)}
 .mch{animation:mc .5s ease-in-out infinite;transform-origin:92px 139px}@keyframes mc{50%{transform:scaleY(.35)}}.crq{animation:cq 1s ease-in-out infinite}@keyframes cq{50%{transform:translate(-3px,1px)}}.mie{animation:mi 1s linear infinite}@keyframes mi{to{transform:translateY(16px);opacity:0}}
+.danse #maria svg{animation:none}.danse .hop{animation-duration:1.3s}.danse .lan{animation-duration:1.6s}
 @keyframes sw{50%{transform:rotate(1.6deg)}}@keyframes bo{40%{transform:scale(1.08,.9)}}
 .eo{animation:bo1 4.6s step-end infinite}.ec{opacity:0;animation:bo2 4.6s step-end infinite}@keyframes bo1{0%,97%{opacity:1}94%{opacity:0}}@keyframes bo2{0%,97%{opacity:0}94%{opacity:1}}.arm{animation:wv 2.4s ease-in-out infinite;transform-origin:138px 190px}@keyframes wv{50%{transform:rotate(-13deg)}}
 #bub{position:absolute;left:calc(50% + min(13vw,82px));top:12%;background:#fff;border-radius:22px 22px 22px 4px;padding:9px 14px;font-weight:700;line-height:1.25;max-width:min(36vw,230px)}#bub small{display:block;font-weight:400}
@@ -398,19 +399,31 @@ let combo=0;const ding=ok=>{if(ok)fx('good',combo++);else{combo=0;fx('bad')}};
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;fx(b.classList.contains('t')?'wood':'pop')});
 // boîte à musique
 let mu=null;function stopMusic(){if(!mu)return;const m=mu;mu=null;m.t.forEach(clearTimeout);m.bus.gain.setTargetAtTime(0,K.c.currentTime,.12);setTimeout(()=>m.bus.disconnect(),900);if(m.end)m.end()}
-function music(id,vol,onSyl,end,slow){stopMusic();if(!kitOn())return;const g=SONGS[id],bus=K.c.createGain();bus.gain.value=vol;bus.connect(K.dry);bus.connect(K.rv);const me=mu={bus,t:[],end};let t=K.now()+.15;const t0=K.c.currentTime,B=g.b*(slow||1);
+function music(id,vol,onSyl,end,slow){stopMusic();if(!kitOn())return;const g=SONGS[id],bus=K.c.createGain();bus.gain.value=vol;bus.connect(K.dry);bus.connect(K.rv);const me=mu={bus,t:[],end,B:g.b*(slow||1)};let t=K.now()+.15;const t0=K.c.currentTime,B=g.b*(slow||1);
  g.l.forEach((l,li_)=>{for(let k=0;k<(l[4]||1);k++){let beat=0;l[1].forEach((n,i)=>{K.kal(hz(n[0]),t,.24,[bus]);if(beat%4===0)K.kal(hz(n[0]-12),t,.12,[bus]);if(onSyl)me.t.push(setTimeout(()=>onSyl(li_,i),(t-t0)*1000));t+=n[1]*B;beat+=n[1]})}});
  me.t.push(setTimeout(()=>{if(mu===me){mu=null;bus.disconnect();if(end)end()}},(t-t0)*1000+900))}
 const LISTE=['clair','vous','jacques'];let li_=0,fond=false;
-function fondOn(){fond=true;music(LISTE[li_++%3],.42,null,()=>{if(fond)setTimeout(()=>{if(fond&&!mu)fondOn()},700)},1.25)}
-function fondOff(){fond=false;stopMusic()}
-$('mus').onclick=()=>{S.mus=S.mus?0:1;save();if(S.mus)fondOn();else fondOff();$('mus').setAttribute('aria-pressed',!!S.mus)};
+function fondOn(){fond=true;danser(1);music(LISTE[li_++%3],.42,null,()=>{if(fond)setTimeout(()=>{if(fond&&!mu)fondOn()},700)},1.25)}
+function fondOff(){fond=false;danser(0);stopMusic()}
+$('mus').onclick=()=>{S.mus=fond?0:1;save();if(S.mus)fondOn();else fondOff();$('mus').setAttribute('aria-pressed',!!S.mus)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)fondOff();else if(S.mus&&$('play').style.display!=='flex')fondOn()});
 // Maria change de tête au survol et au toucher
 const TETES=[['cat',':3'],['joy','^^'],['grin',':D'],['miam','']];let tete=0,tt=0;
 const bulle=(k,e)=>{$('bub').innerHTML=(k==='app'?'Bon<br>appétit !':'C’est moi,<br>Maria ! <em id=emo>'+e+'</em>')+'<small>'+u(k)+'</small>'};
-const calme=()=>{$('maria').innerHTML=girl();bulle('moi','')};
-function grimace(){const t=TETES[tete++%4];$('maria').innerHTML=girl(t[0]);bulle(t[0]==='miam'?'app':'moi',t[1]);clearTimeout(tt)}
+// Danse : tant que la musique joue, les deux bras ondulent à gauche, à droite, en haut, en bas
+const BRAS='<g stroke="#ffdcc2" stroke-width=13 stroke-linecap=round stroke-linejoin=round fill=none><path class=b1 /><path class=b2 /></g>';
+const fille=m=>danse?girl(m).replace('<path d="M66 180C56 194 54 204 56 212" stroke="#ffdcc2" stroke-width=13 stroke-linecap=round fill=none />','').replace(/<g class=arm>.*?<\/g>/,BRAS):girl(m);
+const POSES=[[180,360,238,112,180],[180,360,302,428,540]];// angles des bras : gauche, droite, haut, bas
+let danse=0,dph=0,dt0=0;
+function bras(c,x,y,angle,t){const p=$('maria').querySelector(c);if(!p)return;const a=angle*Math.PI/180,L=58;let d='';for(let i=0;i<=8;i++){const k=i/8,w=8*k*Math.sin(6.6*k-t*7.5),X=x+Math.cos(a)*L*k-Math.sin(a)*w,Y=y+Math.sin(a)*L*k+Math.cos(a)*w;d+=(i?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)}p.setAttribute('d',d)}
+function pas(now){if(!danse)return;const dt=Math.min(.05,(now-dt0)/1000);dt0=now;const calmeMvt=matchMedia('(prefers-reduced-motion:reduce)').matches,B=(mu&&mu.B)||.65;if(!calmeMvt)dph+=dt/(4*B);
+ const f=dph%4,i=f|0,u1=Math.min(1,(f-i)/.3),e=u1*u1*(3-2*u1),from=(i+3)%4,g=n=>{const P=POSES[n],a=i?P[i-1]:P[3],b=i?P[i]:P[4];return a+(b-a)*e},t=calmeMvt?0:now/1000;
+ bras('.b1',70,183,g(0),t);bras('.b2',130,183,g(1),t+.12);
+ const cote=[-1,1,0,0],pen=cote[from]+(cote[i]-cote[from])*e,sv=$('maria').firstElementChild;if(sv)sv.style.transform=calmeMvt?'':`translateY(${(-Math.abs(Math.sin(dph*4*Math.PI))*5).toFixed(1)}px) rotate(${(pen*5+Math.sin(dph*4*Math.PI)*1.5).toFixed(2)}deg)`;
+ requestAnimationFrame(pas)}
+function danser(on){if(!!danse===!!on)return;danse=on?1:0;$('hero').classList.toggle('danse',!!on);clearTimeout(tt);calme();if(on){dph=0;dt0=performance.now();requestAnimationFrame(pas)}}
+const calme=()=>{$('maria').innerHTML=fille(danse?'joy':'smile');bulle('moi','')};
+function grimace(){if(danse&&TETES[tete%4][0]==='miam')tete++;const t=TETES[tete++%4];$('maria').innerHTML=fille(t[0]);bulle(t[0]==='miam'?'app':'moi',t[1]);clearTimeout(tt)}
 $('maria').innerHTML=girl();
 $('lans').innerHTML=[[116,24],[214,27],[486,1],[590,0]].map(([x,y],i)=>`<g transform="translate(${x} ${y})"><g class=lan style="animation-delay:${-i}s"><path d="M0 0v14" stroke="#a3152a" stroke-width=3 /><rect x=-10 y=12 width=20 height=7 rx=3 fill="#a3152a"/><ellipse cy=40 rx=26 ry=22 fill="#d0213a"/><path d="M0 18v44M-13 21q-10 19 0 38M13 21q10 19 0 38" fill=none stroke="#f2606f" stroke-width=2.500 /><rect x=-10 y=60 width=20 height=7 rx=3 fill="#a3152a"/><path d="M-5 67v14M0 67v18M5 67v14" stroke="#ffeca8" stroke-width=3 stroke-linecap=round /></g></g>`).join('');
 $('baos').innerHTML=[[146,234,78,'awake','bao'],[92,254,56,'joy','siu'],[466,238,74,'joy','tarte'],[530,250,60,'awake','gow'],[584,240,66,'awake','zong'],[34,240,60,'awake','peche']].map(([x,y,w,m,ty],i)=>`<g class=hop style="animation-delay:${i*.7}s">${bao(m,`x=${x} y=${y} width=${w} height=${w*.88}`,ty)}</g>`).join('');
